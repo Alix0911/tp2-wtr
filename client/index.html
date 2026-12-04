@@ -6,15 +6,79 @@
 </head>
 <body>
   <h1>Sondages en direct</h1>
-  <p id="status">Connexion…</p>
+
+  <form id="login">
+    <input id="pseudo" placeholder="Votre pseudo">
+    <button>Se connecter</button>
+  </form>
+  <p id="status"></p>
+
+  <div id="app" hidden>
+    <p>Connecté : <strong id="me"></strong></p>
+    <h2>Salles</h2>
+    <div id="rooms"></div>
+    <h2>Présents <span id="room-name"></span></h2>
+    <ul id="presents"></ul>
+  </div>
 
   <script src="http://localhost:3001/socket.io/socket.io.js"></script>
   <script>
-    const statusText = document.getElementById("status");
-    const socket = io("http://localhost:3001");
+    const SERVER_URL = "http://localhost:3001";
 
-    socket.on("connect", () => (statusText.textContent = "Connecté : " + socket.id));
-    socket.on("disconnect", () => (statusText.textContent = "Déconnecté"));
+    const loginForm = document.getElementById("login");
+    const pseudoInput = document.getElementById("pseudo");
+    const statusText = document.getElementById("status");
+    const app = document.getElementById("app");
+    const me = document.getElementById("me");
+    const roomsDiv = document.getElementById("rooms");
+    const roomName = document.getElementById("room-name");
+    const presentsList = document.getElementById("presents");
+
+    let socket = null;
+
+    loginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      socket?.disconnect(); 
+
+      socket = io(SERVER_URL, { auth: { pseudo: pseudoInput.value } });
+
+      socket.on("connect", () => {
+        statusText.textContent = "";
+        loginForm.hidden = true;
+        app.hidden = false;
+        me.textContent = pseudoInput.value.trim();
+      });
+
+      socket.on("connect_error", (err) => {
+        statusText.textContent = "Connexion refusée : " + err.message;
+      });
+
+      socket.on("disconnect", () => (statusText.textContent = "Déconnecté"));
+
+      socket.on("rooms", (rooms) => {
+        roomsDiv.replaceChildren();
+        for (const room of rooms) {
+          const button = document.createElement("button");
+          button.textContent = room;
+          button.onclick = () => {
+            socket.emit("join-room", room, (res) => {
+              statusText.textContent = res.ok ? "" : res.error;
+            });
+          };
+          roomsDiv.appendChild(button);
+        }
+      });
+
+      socket.on("presence", ({ room, pseudos }) => {
+        roomName.textContent = "dans " + room;
+        presentsList.replaceChildren();
+        for (const pseudo of pseudos) {
+          const li = document.createElement("li");
+          li.textContent = pseudo;
+          presentsList.appendChild(li);
+        }
+      });
+    });
   </script>
 </body>
 </html>

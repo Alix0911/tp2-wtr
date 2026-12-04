@@ -1,5 +1,6 @@
 import express from "express";
 import { Server } from "socket.io";
+import { registerParticipants } from "./participants.js";
 
 const app = express();
 
@@ -8,7 +9,4 @@ const server = app.listen(PORT, () => console.log(`http://localhost:${PORT}`));
 
 const io = new Server(server, { cors: { origin: "*" } });
 
-io.on("connection", (socket) => {
-  console.log("connecté :", socket.id);
-  socket.on("disconnect", () => console.log("parti :", socket.id));
-});
+registerParticipants(io);
