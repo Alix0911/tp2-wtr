@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Sondages</title>
+</head>
+<body>
+  <h1>Sondages en direct</h1>
+  <p id="status">Connexion…</p>
+
+  <script src="http://localhost:3001/socket.io/socket.io.js"></script>
+  <script>
+    const statusText = document.getElementById("status");
+    const socket = io("http://localhost:3001");
+
+    socket.on("connect", () => (statusText.textContent = "Connecté : " + socket.id));
+    socket.on("disconnect", () => (statusText.textContent = "Déconnecté"));
+  </script>
+</body>
+</html>

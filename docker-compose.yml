@@ -1,0 +1,18 @@
+name: tp2-wtr
+services:
+  server:
+    build: ./server
+    init: true
+    ports:
+      - "3001:3001"
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-test-anim}
+    restart: unless-stopped
+
+  client:
+    build: ./client
+    ports:
+      - "3000:80"
+    depends_on:
+      - server
+    restart: unless-stopped
