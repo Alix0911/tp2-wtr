@@ -26,7 +26,8 @@
       </p>
       <button>Ouvrir</button>
     </form>
-
+    <h2>Salles</h2>
+    <div id="stats"></div>
     <h2>Sondages</h2>
     <div id="polls"></div>
   </div>
@@ -44,6 +45,17 @@
     const questionInput = document.getElementById("question");
     const pollsDiv = document.getElementById("polls");
     const pollDivs = new Map(); 
+
+        const statsDiv = document.getElementById("stats");
+
+    function renderStats(stats) {
+      statsDiv.replaceChildren();
+      for (const { room, pseudos, voted } of stats) {
+        const p = document.createElement("p");
+        p.textContent = `${room} : ${pseudos.length} présent(s), ${voted} ont voté `;
+        statsDiv.appendChild(p);
+      }
+    }
 
     let socket = null;
 
@@ -102,6 +114,8 @@
       });
 
       socket.on("poll", renderPoll);
+      
+      socket.on("stats", renderStats);
     });
 
     openForm.addEventListener("submit", (e) => {

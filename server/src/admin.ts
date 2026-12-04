@@ -1,7 +1,7 @@
 import type { Server } from "socket.io";
 import { polls, rooms } from "./data.js";
 import { answer } from "./participants.js";
-import { getResults, sendPoll } from "./polls.js";
+import { getResults, sendPoll, sendStats } from "./polls.js";
 import type { Poll } from "./types.js";
 
 export function registerAdmin(io: Server) {
@@ -18,6 +18,7 @@ export function registerAdmin(io: Server) {
     console.log("animateur connecté");
     socket.emit("rooms", rooms);
     for (const poll of polls) socket.emit("poll", { poll, results: getResults(poll) });
+        sendStats(io); 
 
     socket.on("open-poll", (data: unknown, reply: unknown) => {
       const { room, question, choices } = (data ?? {}) as Record<string, unknown>;

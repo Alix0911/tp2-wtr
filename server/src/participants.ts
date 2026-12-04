@@ -1,6 +1,6 @@
 import type { Server, Socket } from "socket.io";
 import { participants, polls, rooms, votes } from "./data.js";
-import { getResults, sendPoll } from "./polls.js";
+import { getResults, sendPoll, sendStats } from "./polls.js";
 import type { Participant } from "./types.js";
 
 type Answer = { ok: true } | { ok: false; error: string };
@@ -19,6 +19,7 @@ function sendPresence(io: Server, room: string) {
     .filter(p => p.room === room)
     .map(p => p.pseudo);
   io.to(room).emit("presence", { room, pseudos });
+    sendStats(io); 
 }
 
 export function registerParticipants(io: Server) {
