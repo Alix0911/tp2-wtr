@@ -1,5 +1,6 @@
 import type { Server, Socket } from "socket.io";
-import { participants, rooms } from "./data.js";
+import { participants, polls, rooms, votes } from "./data.js";
+import { getResults, sendPoll } from "./polls.js";
 import type { Participant } from "./types.js";
 
 type Answer = { ok: true } | { ok: false; error: string };
@@ -46,7 +47,27 @@ export function registerParticipants(io: Server) {
 
       if (oldRoom) sendPresence(io, oldRoom);
       sendPresence(io, room);
+      const poll = polls.filter(p => p.room === room).at(-1);
+      if (poll) socket.emit("poll", { poll, results: getResults(poll) });
       answer(reply, { ok: true });
+    });
+
+    socket.on("vote", (data: unknown, reply: unknown) => {
+      const { pollId, choice } = (data ?? {}) as Record<string, unknown>;
+      const poll = polls.find(p => p.id === pollId);
+
+      if (!poll) return answer(reply, { ok: false, error: "Sondage inconnu" });
+      if (!poll.open) return answer(reply, { ok: false, error: "Sondage clos" });
+      if (participant.room !== poll.room)
+        return answer(reply, { ok: false, error: "Vous n'êtes pas dans la salle de ce sondage" });
+      if (typeof choice !== "string" || !poll.choices.includes(choice))
+        return answer(reply, { ok: false, error: "Choix inconnu" });
+      if (votes.some(v => v.pollId === poll.id && v.pseudo === participant.pseudo))
+        return answer(reply, { ok: false, error: "Vous avez déjà voté" });
+
+      votes.push({ pollId: poll.id, pseudo: participant.pseudo, choice });
+      answer(reply, { ok: true });
+      sendPoll(io, poll); 
     });
 
     socket.on("disconnect", () => {

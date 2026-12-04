@@ -19,6 +19,11 @@
     <div id="rooms"></div>
     <h2>Présents <span id="room-name"></span></h2>
     <ul id="presents"></ul>
+    <div id="poll" hidden>
+      <h2 id="question"></h2>
+      <p id="poll-state"></p>
+      <ul id="results"></ul>
+    </div>
   </div>
 
   <script src="http://localhost:3001/socket.io/socket.io.js"></script>
@@ -34,7 +39,36 @@
     const roomName = document.getElementById("room-name");
     const presentsList = document.getElementById("presents");
 
+    const pollDiv = document.getElementById("poll");
+    const questionTitle = document.getElementById("question");
+    const pollState = document.getElementById("poll-state");
+    const resultsList = document.getElementById("results");
+
     let socket = null;
+
+    function renderPoll({ poll, results }) {
+      pollDiv.hidden = false;
+      questionTitle.textContent = poll.question;
+      pollState.textContent = poll.open ? "Sondage ouvert" : "Sondage clos : résultats finaux";
+      resultsList.replaceChildren();
+
+      for (const choice of poll.choices) {
+        const li = document.createElement("li");
+        li.textContent = `${choice} : ${results[choice]} `;
+
+        if (poll.open) {
+          const button = document.createElement("button");
+          button.textContent = "Voter";
+          button.onclick = () => {
+            socket.emit("vote", { pollId: poll.id, choice }, (res) => {
+              statusText.textContent = res.ok ? "Vote enregistré" : "Vote refusé : " + res.error;
+            });
+          };
+          li.appendChild(button);
+        }
+        resultsList.appendChild(li);
+      }
+    }
 
     loginForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -61,6 +95,7 @@
           const button = document.createElement("button");
           button.textContent = room;
           button.onclick = () => {
+            pollDiv.hidden = true; 
             socket.emit("join-room", room, (res) => {
               statusText.textContent = res.ok ? "" : res.error;
             });
@@ -69,6 +104,8 @@
         }
       });
 
+      socket.on("poll", renderPoll);
+      
       socket.on("presence", ({ room, pseudos }) => {
         roomName.textContent = "dans " + room;
         presentsList.replaceChildren();
