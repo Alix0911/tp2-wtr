@@ -4,7 +4,7 @@ import type { Participant } from "./types.js";
 
 type Answer = { ok: true } | { ok: false; error: string };
 
-function answer(reply: unknown, res: Answer) {
+export function answer(reply: unknown, res: Answer) {
   if (typeof reply === "function") reply(res);
 }
 

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Animateur</title>
+</head>
+<body>
+  <h1>Espace animateur</h1>
+
+  <form id="login">
+    <input id="token" type="password" placeholder="Token">
+    <button>Entrer</button>
+  </form>
+  <p id="status"></p>
+
+  <div id="app" hidden>
+    <h2>Ouvrir un sondage</h2>
+    <form id="open-form">
+      <p><select id="room"></select></p>
+      <p><input id="question" placeholder="Question"></p>
+      <p>
+        <input class="choice" placeholder="Choix 1">
+        <input class="choice" placeholder="Choix 2">
+        <input class="choice" placeholder="Choix 3">
+        <input class="choice" placeholder="Choix 4">
+      </p>
+      <button>Ouvrir</button>
+    </form>
+
+    <h2>Sondages</h2>
+    <div id="polls"></div>
+  </div>
+
+  <script src="http://localhost:3001/socket.io/socket.io.js"></script>
+  <script>
+    const SERVER_URL = "http://localhost:3001";
+
+    const loginForm = document.getElementById("login");
+    const tokenInput = document.getElementById("token");
+    const statusText = document.getElementById("status");
+    const app = document.getElementById("app");
+    const openForm = document.getElementById("open-form");
+    const roomSelect = document.getElementById("room");
+    const questionInput = document.getElementById("question");
+    const pollsDiv = document.getElementById("polls");
+    const pollDivs = new Map(); 
+
+    let socket = null;
+
+    function showAnswer(res, message) {
+      statusText.textContent = res.ok ? message : "Refusé : " + res.error;
+    }
+
+    function renderPoll({ poll, results }) {
+      let div = pollDivs.get(poll.room);
+      if (!div) {
+        div = document.createElement("div");
+        pollsDiv.appendChild(div);
+        pollDivs.set(poll.room, div);
+      }
+
+      const title = document.createElement("h3");
+      title.textContent = `${poll.room} : ${poll.question} (${poll.open ? "ouvert" : "clos"})`;
+
+      const list = document.createElement("ul");
+      for (const choice of poll.choices) {
+        const li = document.createElement("li");
+        li.textContent = `${choice} : ${results[choice]}`;
+        list.appendChild(li);
+      }
+      div.replaceChildren(title, list);
+
+      if (poll.open) {
+        const button = document.createElement("button");
+        button.textContent = "Clore";
+        button.onclick = () => {
+          socket.emit("close-poll", poll.room, (res) => showAnswer(res, "Sondage clos"));
+        };
+        div.appendChild(button);
+      }
+    }
+
+    loginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      socket?.disconnect();
+
+      socket = io(SERVER_URL + "/admin", { auth: { token: tokenInput.value } });
+
+      socket.on("connect", () => {
+        statusText.textContent = "";
+        loginForm.hidden = true;
+        app.hidden = false;
+      });
+
+      socket.on("connect_error", (err) => {
+        statusText.textContent = "Accès refusé : " + err.message;
+      });
+
+      socket.on("rooms", (rooms) => {
+        roomSelect.replaceChildren();
+        for (const room of rooms) roomSelect.add(new Option(room, room));
+      });
+
+      socket.on("poll", renderPoll);
+    });
+
+    openForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const choices = [...document.querySelectorAll(".choice")]
+        .map((input) => input.value)
+        .filter((value) => value.trim() !== ""); 
+
+      socket.emit("open-poll", {
+        room: roomSelect.value,
+        question: questionInput.value,
+        choices,
+      }, (res) => showAnswer(res, "Sondage ouvert"));
+    });
+  </script>
+</body>
+</html>
